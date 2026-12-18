@@ -29,6 +29,7 @@
   .muted { color: #66736b; font-size: 14px; line-height: 1.5; }
   #reader { margin: 16px 0; border-radius: 16px; overflow: hidden; background: #14181d; min-height: 300px; }
   #reader video { border-radius: 16px; }
+  #reader.mirror video { transform: scaleX(-1); }
   button { font: inherit; cursor: pointer; }
   .btn {
     width: 100%; border: 0; border-radius: 15px; padding: 17px; margin-top: 14px;
@@ -112,6 +113,7 @@ let participants = [];
 let current = null;
 let scanner = null;
 let cameraOn = false;
+let facingMode = 'user'; // kamera depan: layar tablet menghadap peserta, peserta pasin QR sendiri
 let busy = false;
 let returnTimer = null;
 
@@ -187,13 +189,15 @@ function showScanner(message) {
   current = null;
   leftPanel.innerHTML =
     '<h2>Tempat Scan QR</h2>' +
-    '<p class="muted">Arahkan kamera tablet ke QR peserta. Nama dan nomor kamar langsung muncul di panel ini.</p>' +
-    '<div id="reader"></div>' +
+    '<p class="muted">Hadapkan QR kamu ke kamera, lalu pasin di dalam kotak sampai terbaca.</p>' +
+    '<div id="reader"' + (facingMode === 'user' ? ' class="mirror"' : '') + '></div>' +
     (message ? '<p class="muted center">' + esc(message) + '</p>' : '') +
-    '<button class="btn" id="startCamBtn" type="button">' + (cameraOn ? 'Kamera Menyala — Siap Scan' : 'Mulai Kamera') + '</button>';
+    '<button class="btn" id="startCamBtn" type="button">' + (cameraOn ? 'Kamera Menyala — Siap Scan' : 'Mulai Kamera') + '</button>' +
+    '<button class="btn2" id="switchCamBtn" type="button">Ganti Kamera (' + (facingMode === 'user' ? 'sekarang: Depan' : 'sekarang: Belakang') + ')</button>';
   const btn = document.getElementById('startCamBtn');
   btn.disabled = cameraOn;
   btn.onclick = startCamera;
+  document.getElementById('switchCamBtn').onclick = switchCamera;
   if (cameraOn) attachScanner();
 }
 
@@ -204,7 +208,7 @@ async function attachScanner() {
   if (scanner.isScanning) return;
   try {
     await scanner.start(
-      { facingMode: 'environment' },
+      { facingMode: facingMode },
       { fps: 10, qrbox: { width: 260, height: 260 } },
       onScanSuccess,
       function () {}
@@ -215,6 +219,14 @@ async function attachScanner() {
   }
 }
 
+async function switchCamera() {
+  facingMode = facingMode === 'user' ? 'environment' : 'user';
+  await stopScanner();
+  scanner = null;
+  cameraOn = true;
+  showScanner();
+}
+
 async function startCamera() {
   cameraOn = true;
   showScanner();
@@ -223,6 +235,7 @@ async function startCamera() {
 async function stopScanner() {
   if (scanner && scanner.isScanning) {
     try { await scanner.stop(); } catch (err) {}
+    scanner = null;
   }
 }
 
