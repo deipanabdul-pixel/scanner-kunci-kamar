@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registrasi Kunci Kamar</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #eef2f0; color: #17211b; min-height: 100vh;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 18px 24px; background: #fff; border-bottom: 1px solid #dde5df;
+  }
+  header h1 { font-size: 24px; }
+  header p { color: #66736b; font-size: 14px; margin-top: 3px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat { background: #f2f6f3; border: 1px solid #dde5df; border-radius: 14px; padding: 10px 16px; text-align: center; min-width: 104px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { font-size: 12px; color: #66736b; }
+  main { display: flex; gap: 18px; padding: 18px; align-items: flex-start; }
+  .panel { background: #fff; border: 1px solid #dde5df; border-radius: 20px; padding: 20px; }
+  .left { flex: 1 1 380px; max-width: 480px; }
+  .right { flex: 2 1 460px; min-width: 320px; }
+  h2 { font-size: 18px; margin-bottom: 5px; }
+  .muted { color: #66736b; font-size: 14px; line-height: 1.5; }
+  #reader { margin: 16px 0; border-radius: 16px; overflow: hidden; background: #14181d; min-height: 300px; }
+  #reader video { border-radius: 16px; }
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    width: 100%; border: 0; border-radius: 15px; padding: 17px; margin-top: 14px;
+    background: #1f9d55; color: #fff; font-weight: 800; font-size: 17px;
+  }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn2 {
+    width: 100%; border: 1px solid #dde5df; border-radius: 15px; padding: 14px; margin-top: 10px;
+    background: #fff; color: #66736b; font-weight: 700; font-size: 15px;
+  }
+  .badge { display: inline-block; background: #e8f7ee; color: #137333; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; letter-spacing: .04em; margin-bottom: 14px; }
+  .name { font-size: 32px; font-weight: 900; line-height: 1.15; }
+  .org { color: #66736b; font-size: 16px; margin-top: 6px; }
+  .roombox { margin: 22px 0 6px; border: 3px solid #1f9d55; border-radius: 20px; padding: 20px; text-align: center; }
+  .roomlabel { font-size: 13px; font-weight: 800; letter-spacing: .15em; color: #66736b; }
+  .room { font-size: 96px; line-height: 1; font-weight: 950; margin: 8px 0 4px; }
+  .center { text-align: center; }
+  .icon { width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 30px auto 18px; background: #1f9d55; color: #fff; font-size: 48px; font-weight: 900; }
+  .icon.warn { background: #f5a623; }
+  .icon.err { background: #d64545; }
+  .big { font-size: 28px; font-weight: 900; }
+  .receipt { margin: 20px 0; border: 1px solid #dde5df; border-radius: 16px; padding: 16px 18px; font-size: 15px; line-height: 2; text-align: left; }
+  .receipt b { float: right; }
+  .progress { height: 6px; background: #e7ede9; border-radius: 99px; overflow: hidden; margin: 16px 0 10px; }
+  .progress i { display: block; height: 100%; background: #1f9d55; animation: shrink 2.4s linear forwards; }
+  @keyframes shrink { from { width: 100%; } to { width: 0; } }
+  .search { width: 100%; margin: 14px 0; padding: 14px 16px; border: 1px solid #dde5df; border-radius: 14px; font: inherit; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; color: #66736b; font-size: 12px; letter-spacing: .05em; padding: 10px 8px; border-bottom: 1px solid #dde5df; }
+  td { padding: 13px 8px; border-bottom: 1px solid #eef2f0; vertical-align: middle; }
+  .pname { font-weight: 800; }
+  .pid { font-size: 12px; color: #66736b; margin-top: 2px; }
+  .pill { display: inline-block; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 800; background: #fff4d6; color: #8a6100; white-space: nowrap; }
+  .pill.done { background: #e8f7ee; color: #137333; }
+  .pickBtn { border: 1px solid #1f9d55; color: #137333; background: #fff; border-radius: 11px; padding: 9px 12px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .refresh { border: 0; background: transparent; color: #137333; font-weight: 800; font-size: 14px; padding: 8px 2px; }
+  @media (max-width: 860px) {
+    main { flex-direction: column; }
+    .left { max-width: none; width: 100%; }
+    .right { width: 100%; }
+    .room { font-size: 80px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Registrasi Kunci Kamar</h1>
+    <p>Tablet panitia &middot; Meja Registrasi 1</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="statTotal">–</b><span>Total peserta</span></div>
+    <div class="stat"><b id="statDone">–</b><span>Sudah check-in</span></div>
+    <div class="stat"><b id="statLeft">–</b><span>Belum ambil kunci</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="panel left" id="leftPanel"></section>
+
+  <section class="panel right">
+    <h2>Data Peserta</h2>
+    <p class="muted">Dari Google Sheets. Tabel berubah otomatis setiap kunci diserahkan. Pencarian nama untuk peserta yang QR-nya bermasalah.</p>
+    <input class="search" id="search" type="search" placeholder="Cari nama peserta atau nomor kamar…">
+    <table>
+      <thead><tr><th>Peserta</th><th>Kamar</th><th>Status / Waktu</th><th></th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="4" class="muted">Memuat data peserta…</td></tr></tbody>
+    </table>
+    <div class="foot">
+      <span class="muted" id="lastSync"></span>
+      <button class="refresh" id="refreshBtn" type="button">Muat ulang data</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbz2tcT6Vo2RN5M1-eL8rtNDJEFUbXts15Ov-UCAQJ-dBfGtFplVh7S1iZUVIbcrZ495Fg/exec';
+
+let participants = [];
+let current = null;
+let scanner = null;
+let cameraOn = false;
+let busy = false;
+let returnTimer = null;
+
+const leftPanel = document.getElementById('leftPanel');
+const tbody = document.getElementById('tbody');
+const searchInput = document.getElementById('search');
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+async function apiList() {
+  const res = await fetch(API_URL + '?action=list');
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || 'Gagal memuat data');
+  return data.participants;
+}
+
+async function apiCheckin(id) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'checkin', id: id })
+  });
+  return res.json();
+}
+
+function renderStats() {
+  const done = participants.filter(p => /^sudah/i.test(p.status)).length;
+  document.getElementById('statTotal').textContent = participants.length;
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statLeft').textContent = participants.length - done;
+}
+
+function renderTable() {
+  const q = searchInput.value.trim().toLowerCase();
+  const rows = participants
+    .filter(p => !q || p.name.toLowerCase().includes(q) || String(p.room).includes(q))
+    .map(p => {
+      const done = /^sudah/i.test(p.status);
+      const when = done && (p.checkinDate || p.checkinTime)
+        ? '<div class="pid">' + esc(p.checkinDate) + ' &middot; ' + esc(p.checkinTime) + '</div>' : '';
+      return '<tr>' +
+        '<td><div class="pname">' + esc(p.name) + '</div><div class="pid">' + esc(p.id) + ' &middot; ' + esc(p.org) + '</div></td>' +
+        '<td><b>' + esc(p.room) + '</b></td>' +
+        '<td><span class="pill' + (done ? ' done' : '') + '">' + esc(p.status) + '</span>' + when + '</td>' +
+        '<td><button class="pickBtn" type="button" data-pick="' + esc(p.id) + '">Pilih</button></td>' +
+        '</tr>';
+    }).join('');
+  tbody.innerHTML = rows || '<tr><td colspan="4" class="muted">Nama tidak ditemukan.</td></tr>';
+  tbody.querySelectorAll('[data-pick]').forEach(btn => {
+    btn.onclick = () => showParticipant(btn.getAttribute('data-pick'));
+  });
+  renderStats();
+}
+
+async function loadParticipants() {
+  try {
+    participants = await apiList();
+    renderTable();
+    const now = new Date();
+    document.getElementById('lastSync').textContent =
+      'Terakhir dimuat ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB';
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="4" class="muted">Gagal memuat data. Periksa internet tablet, lalu tap Muat ulang data.</td></tr>';
+  }
+}
+
+function showScanner(message) {
+  clearTimeout(returnTimer);
+  current = null;
+  leftPanel.innerHTML =
+    '<h2>Tempat Scan QR</h2>' +
+    '<p class="muted">Arahkan kamera tablet ke QR peserta. Nama dan nomor kamar langsung muncul di panel ini.</p>' +
+    '<div id="reader"></div>' +
+    (message ? '<p class="muted center">' + esc(message) + '</p>' : '') +
+    '<button class="btn" id="startCamBtn" type="button">' + (cameraOn ? 'Kamera Menyala — Siap Scan' : 'Mulai Kamera') + '</button>';
+  const btn = document.getElementById('startCamBtn');
+  btn.disabled = cameraOn;
+  btn.onclick = startCamera;
+  if (cameraOn) attachScanner();
+}
+
+async function attachScanner() {
+  const el = document.getElementById('reader');
+  if (!el || !cameraOn) return;
+  if (!scanner) scanner = new Html5Qrcode('reader');
+  if (scanner.isScanning) return;
+  try {
+    await scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 260, height: 260 } },
+      onScanSuccess,
+      function () {}
+    );
+  } catch (err) {
+    cameraOn = false;
+    showScanner('Kamera tidak bisa dibuka. Izinkan akses kamera di browser, lalu tap Mulai Kamera. Peserta tetap bisa dicari manual lewat tabel.');
+  }
+}
+
+async function startCamera() {
+  cameraOn = true;
+  showScanner();
+}
+
+async function stopScanner() {
+  if (scanner && scanner.isScanning) {
+    try { await scanner.stop(); } catch (err) {}
+  }
+}
+
+async function onScanSuccess(decodedText) {
+  if (busy) return;
+  busy = true;
+  if (navigator.vibrate) navigator.vibrate(120);
+  await stopScanner();
+  showParticipant(String(decodedText).trim());
+  busy = false;
+}
+
+function showParticipant(id) {
+  clearTimeout(returnTimer);
+  stopScanner();
+  const p = participants.find(x => x.id === id);
+  if (!p) {
+    leftPanel.innerHTML =
+      '<div class="center"><div class="icon err">!</div>' +
+      '<div class="big">QR Tidak Dikenal</div>' +
+      '<p class="muted" style="margin-top:10px">Kode <b>' + esc(id) + '</b> tidak ada di daftar peserta.<br>Coba scan lagi, atau cari nama peserta di tabel.</p>' +
+      '<div class="progress"><i></i></div><p class="muted">Otomatis kembali ke kamera…</p></div>';
+    returnTimer = setTimeout(() => showScanner(), 2400);
+    return;
+  }
+  current = p;
+  if (/^sudah/i.test(p.status)) {
+    leftPanel.innerHTML =
+      '<div class="center"><div class="icon warn">!</div>' +
+      '<div class="big">Kunci Sudah Diambil</div>' +
+      '<p class="muted" style="margin-top:10px">QR ini sudah pernah dipakai.<br>Jangan serahkan kunci lagi.</p>' +
+      '<div class="receipt">Nama <b>' + esc(p.name) + '</b><br>Kamar <b>' + esc(p.room) + '</b>' +
+      '<br>Diambil <b>' + esc(p.checkinDate) + ', ' + esc(p.checkinTime) + '</b></div>' +
+      '<div class="progress"><i></i></div><p class="muted">Otomatis kembali ke kamera…</p></div>';
+    returnTimer = setTimeout(() => showScanner(), 2400);
+    return;
+  }
+  leftPanel.innerHTML =
+    '<span class="badge">QR TERBACA</span>' +
+    '<div class="name">' + esc(p.name) + '</div>' +
+    '<div class="org">' + esc(p.org) + '</div>' +
+    '<div class="roombox"><div class="roomlabel">SERAHKAN KUNCI KAMAR</div>' +
+    '<div class="room">' + esc(p.room) + '</div>' +
+    '<div class="muted">Lantai ' + esc(p.floor) + ' &middot; belum ambil kunci</div></div>' +
+    '<button class="btn" id="giveBtn" type="button">Serahkan Kunci ' + esc(p.room) + '</button>' +
+    '<button class="btn2" id="cancelBtn" type="button">Bukan orang ini &middot; Scan ulang</button>';
+  document.getElementById('giveBtn').onclick = giveKey;
+  document.getElementById('cancelBtn').onclick = () => showScanner();
+}
+
+async function giveKey() {
+  if (!current || busy) return;
+  busy = true;
+  const btn = document.getElementById('giveBtn');
+  btn.disabled = true;
+  btn.textContent = 'Mencatat ke Google Sheets…';
+  try {
+    const result = await apiCheckin(current.id);
+    await loadParticipants();
+    if (result.ok) {
+      const p = result.participant;
+      leftPanel.innerHTML =
+        '<div class="center"><div class="icon">&#10003;</div>' +
+        '<div class="big">Check-in Tercatat</div>' +
+        '<p class="muted" style="margin-top:8px">Google Sheets sudah terisi otomatis.</p>' +
+        '<div class="receipt">Nama <b>' + esc(p.name) + '</b><br>Kamar <b>' + esc(p.room) + '</b>' +
+        '<br>Tanggal <b>' + esc(p.checkinDate) + '</b><br>Jam <b>' + esc(p.checkinTime) + '</b>' +
+        '<br>Status <b>Sudah ambil kunci</b></div>' +
+        '<div class="progress"><i></i></div><p class="muted">Otomatis kembali ke kamera…</p></div>';
+    } else if (result.error === 'ALREADY_CHECKED_IN') {
+      showParticipant(current.id);
+      busy = false;
+      return;
+    } else {
+      throw new Error(result.error || 'Gagal mencatat');
+    }
+  } catch (err) {
+    leftPanel.innerHTML =
+      '<div class="center"><div class="icon err">!</div>' +
+      '<div class="big">Gagal Mencatat</div>' +
+      '<p class="muted" style="margin-top:10px">Periksa internet tablet, lalu coba lagi.<br>Kunci jangan diserahkan sebelum tercatat, atau catat manual dulu.</p>' +
+      '<button class="btn" id="retryBtn" type="button">Coba Lagi</button>' +
+      '<button class="btn2" id="backBtn" type="button">Kembali ke Kamera</button></div>';
+    document.getElementById('retryBtn').onclick = () => { busy = false; showParticipant(current.id); };
+    document.getElementById('backBtn').onclick = () => { busy = false; showScanner(); };
+    busy = false;
+    return;
+  }
+  busy = false;
+  returnTimer = setTimeout(() => showScanner(), 2400);
+}
+
+searchInput.addEventListener('input', renderTable);
+document.getElementById('refreshBtn').onclick = loadParticipants;
+
+showScanner();
+loadParticipants();
+</script>
+</body>
+</html>
