@@ -103,7 +103,10 @@
 </header>
 
 <main>
-  <section class="panel left" id="leftPanel"></section>
+  <section class="panel left" id="leftPanel">
+    <div id="scanView"></div>
+    <div id="resultView" style="display:none"></div>
+  </section>
 
   <section class="panel right">
     <h2>Data Peserta</h2>
@@ -133,6 +136,8 @@ let returnTimer = null;
 let pinnedId = null; // karyawan yang baru di-scan/dipilih, selalu di baris paling atas tabel
 
 const leftPanel = document.getElementById('leftPanel');
+const scanView = document.getElementById('scanView');
+const resultView = document.getElementById('resultView');
 const tbody = document.getElementById('tbody');
 const searchInput = document.getElementById('search');
 
@@ -216,13 +221,18 @@ async function loadParticipants() {
 function showScanner(message) {
   clearTimeout(returnTimer);
   current = null;
-  leftPanel.innerHTML =
+  busy = false;
+  resultView.style.display = 'none';
+  scanView.style.display = '';
+  if (!document.getElementById('reader')) {
+  scanView.innerHTML =
     '<h2>Tempat Scan QR</h2>' +
     '<p class="muted">Hadapkan QR kamu ke kamera, lalu pasin di dalam kotak sampai terbaca.</p>' +
     '<div id="reader"' + (facingMode === 'user' ? ' class="mirror"' : '') + '></div>' +
     (message ? '<p class="muted center">' + esc(message) + '</p>' : '') +
     '<button class="btn" id="startCamBtn" type="button">' + (cameraOn ? 'Kamera Menyala — Siap Scan' : 'Mulai Kamera') + '</button>' +
     '<button class="btn2" id="switchCamBtn" type="button">Ganti Kamera (' + (facingMode === 'user' ? 'sekarang: Depan' : 'sekarang: Belakang') + ')</button>';
+  }
   const btn = document.getElementById('startCamBtn');
   btn.disabled = cameraOn;
   btn.onclick = startCamera;
@@ -255,11 +265,22 @@ async function attachScanner() {
   }
   if (!document.getElementById('reader') || !cameraOn) return;
   if (!scanner) scanner = new Html5Qrcode('reader');
-  if (scanner.isScanning) return;
+  if (scanner.isScanning) {
+    try { scanner.resume(); } catch (err) {}
+    return;
+  }
   try {
     await scanner.start(
-      { facingMode: facingMode },
-      { fps: 10, qrbox: { width: 260, height: 260 } },
+      { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+      {
+        fps: 20,
+        qrbox: function (viewfinderWidth, viewfinderHeight) {
+          const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.8);
+          return { width: size, height: size };
+        },
+        aspectRatio: 1.333,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+      },
       onScanSuccess,
       function () {}
     );
@@ -293,28 +314,36 @@ async function onScanSuccess(decodedText) {
   if (busy) return;
   busy = true;
   if (navigator.vibrate) navigator.vibrate(120);
-  await stopScanner();
+  try { if (scanner && scanner.isScanning) scanner.pause(true); } catch (err) {}
   showParticipant(String(decodedText).trim());
-  busy = false;
 }
 
 async function showParticipant(id) {
   clearTimeout(returnTimer);
-  stopScanner();
-  leftPanel.innerHTML = '<div class="center"><div class="big" style="margin-top:40px">Memeriksa data terbaru…</div><p class="muted" style="margin-top:10px">Mengambil status kunci terakhir dari Google Sheets.</p></div>';
-  let p = null;
-  try {
-    p = await apiLookup(id);
-    if (p) {
+  try { if (scanner && scanner.isScanning) scanner.pause(true); } catch (err) {}
+  scanView.style.display = 'none';
+  resultView.style.display = '';
+  let p = participants.find(x => x.id === id) || null;
+  if (!p) {
+    resultView.innerHTML = '<div class="center"><div class="big" style="margin-top:40px">Memeriksa data terbaru…</div><p class="muted" style="margin-top:10px">Mengambil status kunci terakhir dari Google Sheets.</p></div>';
+    try { p = await apiLookup(id); } catch (err) { p = null; }
+    if (p) { participants.push(p); renderTable(); }
+  } else {
+    // Tampilkan hasil seketika dari data yang sudah dimuat, lalu segarkan
+    // statusnya di latar belakang supaya update admin tetap masuk.
+    apiLookup(id).then(fresh => {
+      if (!fresh) return;
       const i = participants.findIndex(x => x.id === id);
-      if (i >= 0) participants[i] = p; else participants.push(p);
+      if (i >= 0) participants[i] = fresh;
       renderTable();
-    }
-  } catch (err) {
-    p = participants.find(x => x.id === id) || null;
+      if (current && current.id === id &&
+          (fresh.keyAvailability !== p.keyAvailability || fresh.status !== p.status)) {
+        showParticipant(id);
+      }
+    }).catch(() => {});
   }
   if (!p) {
-    leftPanel.innerHTML =
+    resultView.innerHTML =
       '<div class="center"><div class="icon err">!</div>' +
       '<div class="big">QR Tidak Dikenal</div>' +
       '<p class="muted" style="margin-top:10px">Kode <b>' + esc(id) + '</b> tidak ada di daftar peserta.<br>Coba scan lagi, atau cari nama peserta di tabel.</p>' +
@@ -323,12 +352,13 @@ async function showParticipant(id) {
     return;
   }
   current = p;
+  busy = false;
   pinnedId = p.id;
   renderTable();
   const pinnedRow = document.getElementById('pinnedRow');
   if (pinnedRow) pinnedRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (/^sudah/i.test(p.status)) {
-    leftPanel.innerHTML =
+    resultView.innerHTML =
       '<div class="center"><div class="icon warn">!</div>' +
       '<div class="big">Kunci Sudah Diambil</div>' +
       '<p class="muted" style="margin-top:10px">QR ini sudah pernah dipakai.<br>Jangan serahkan kunci lagi.</p>' +
@@ -340,7 +370,7 @@ async function showParticipant(id) {
     return;
   }
   const avail = /^ada$/i.test(String(p.keyAvailability || '').trim());
-  leftPanel.innerHTML =
+  resultView.innerHTML =
     '<span class="badge">QR TERBACA</span>' +
     '<div class="name">' + esc(p.name) + '</div>' +
     '<div class="identity">NIK <b>' + esc(p.nik) + '</b><br>' +
@@ -368,7 +398,7 @@ async function giveKey() {
     await loadParticipants();
     if (result.ok) {
       const p = result.participant;
-      leftPanel.innerHTML =
+      resultView.innerHTML =
         '<div class="center"><div class="icon">&#10003;</div>' +
         '<div class="big">Check-in Tercatat</div>' +
         '<p class="muted" style="margin-top:8px">Google Sheets sudah terisi otomatis.</p>' +
@@ -385,7 +415,7 @@ async function giveKey() {
       throw new Error(result.error || 'Gagal mencatat');
     }
   } catch (err) {
-    leftPanel.innerHTML =
+    resultView.innerHTML =
       '<div class="center"><div class="icon err">!</div>' +
       '<div class="big">Gagal Mencatat</div>' +
       '<p class="muted" style="margin-top:10px">Periksa internet tablet, lalu coba lagi.<br>Kunci jangan diserahkan sebelum tercatat, atau catat manual dulu.</p>' +
