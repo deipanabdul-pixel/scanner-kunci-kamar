@@ -102,7 +102,7 @@
 
   <section class="panel right">
     <h2>Data Peserta</h2>
-    <p class="muted">Dari Google Sheets. Ketersediaan kunci diupdate admin berkala; tap Muat ulang data untuk status terbaru. Pencarian untuk karyawan yang QR-nya bermasalah.</p>
+    <p class="muted">Dari Google Sheets. Ketersediaan kunci diupdate admin berkala; data dimuat ulang otomatis tiap 15 detik dan dicek lagi setiap QR di-scan. Pencarian untuk karyawan yang QR-nya bermasalah.</p>
     <input class="search" id="search" type="search" placeholder="Cari nama, NIK, kode area, atau nomor kamar…">
     <table>
       <thead><tr><th>Karyawan</th><th>Kamar</th><th>Ketersediaan Kunci</th><th>Status Ambil / Waktu</th><th></th></tr></thead>
@@ -137,10 +137,16 @@ function esc(s) {
 }
 
 async function apiList() {
-  const res = await fetch(API_URL + '?action=list');
+  const res = await fetch(API_URL + '?action=list&t=' + Date.now());
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Gagal memuat data');
   return data.participants;
+}
+
+async function apiLookup(id) {
+  const res = await fetch(API_URL + '?action=lookup&id=' + encodeURIComponent(id) + '&t=' + Date.now());
+  const data = await res.json();
+  return data.ok ? data.participant : null;
 }
 
 async function apiCheckin(id) {
@@ -262,10 +268,21 @@ async function onScanSuccess(decodedText) {
   busy = false;
 }
 
-function showParticipant(id) {
+async function showParticipant(id) {
   clearTimeout(returnTimer);
   stopScanner();
-  const p = participants.find(x => x.id === id);
+  leftPanel.innerHTML = '<div class="center"><div class="big" style="margin-top:40px">Memeriksa data terbaru…</div><p class="muted" style="margin-top:10px">Mengambil status kunci terakhir dari Google Sheets.</p></div>';
+  let p = null;
+  try {
+    p = await apiLookup(id);
+    if (p) {
+      const i = participants.findIndex(x => x.id === id);
+      if (i >= 0) participants[i] = p; else participants.push(p);
+      renderTable();
+    }
+  } catch (err) {
+    p = participants.find(x => x.id === id) || null;
+  }
   if (!p) {
     leftPanel.innerHTML =
       '<div class="center"><div class="icon err">!</div>' +
@@ -354,6 +371,7 @@ document.getElementById('refreshBtn').onclick = loadParticipants;
 
 showScanner();
 loadParticipants();
+setInterval(loadParticipants, 15000);
 </script>
 </body>
 </html>
