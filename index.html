@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Registrasi Kunci Kamar</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -231,9 +230,30 @@ function showScanner(message) {
   if (cameraOn) attachScanner();
 }
 
+let qrLibPromise = null;
+function loadQrLib() {
+  if (window.Html5Qrcode) return Promise.resolve();
+  if (!qrLibPromise) {
+    qrLibPromise = new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+      sc.onload = resolve;
+      sc.onerror = reject;
+      document.head.appendChild(sc);
+    });
+  }
+  return qrLibPromise;
+}
+
 async function attachScanner() {
   const el = document.getElementById('reader');
   if (!el || !cameraOn) return;
+  try { await loadQrLib(); } catch (err) {
+    cameraOn = false;
+    showScanner('Pustaka kamera gagal dimuat. Periksa internet tablet, lalu tap Mulai Kamera lagi. Peserta tetap bisa dicari manual lewat tabel.');
+    return;
+  }
+  if (!document.getElementById('reader') || !cameraOn) return;
   if (!scanner) scanner = new Html5Qrcode('reader');
   if (scanner.isScanning) return;
   try {
