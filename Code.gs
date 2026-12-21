@@ -147,8 +147,8 @@ function checkin_(id) {
     const timeText = Utilities.formatDate(now, TZ, 'HH.mm') + ' WIB';
     const sh = sheet_();
     sh.getRange(p.row, 7).setValue('Sudah ambil kunci');
-    sh.getRange(p.row, 8).setValue(dateText);
-    sh.getRange(p.row, 9).setValue(timeText);
+    sh.getRange(p.row, 8).setNumberFormat('@').setValue(dateText);
+    sh.getRange(p.row, 9).setNumberFormat('@').setValue(timeText);
     sh.getRange(p.row, 10).setValue(now);
     SpreadsheetApp.flush();
     return { ok: true, participant: findParticipant_(id) };
