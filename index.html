@@ -75,6 +75,11 @@
   .pickBtn { border: 1px solid #1f9d55; color: #137333; background: #fff; border-radius: 11px; padding: 9px 12px; font-weight: 800; font-size: 13px; white-space: nowrap; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
   .refresh { border: 0; background: transparent; color: #137333; font-weight: 800; font-size: 14px; padding: 8px 2px; }
+  .refreshTop { border: 1.5px solid #1f9d55; background: #e8f7ee; color: #137333; border-radius: 999px; padding: 11px 18px; font-weight: 850; font-size: 14px; }
+  .refreshTop:active { background: #d3f0dd; }
+  tr.pinned td { background: #fff8db; }
+  tr.pinned td:first-child { box-shadow: inset 5px 0 0 #f5a623; }
+  .pinBadge { display: inline-block; background: #f5a623; color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 10.5px; font-weight: 850; margin-left: 7px; vertical-align: 2px; }
   @media (max-width: 860px) {
     main { flex-direction: column; }
     .left { max-width: none; width: 100%; }
@@ -94,6 +99,7 @@
     <div class="stat"><b id="statAvail">–</b><span>Kunci tersedia</span></div>
     <div class="stat"><b id="statDone">–</b><span>Sudah ambil kunci</span></div>
     <div class="stat"><b id="statLeft">–</b><span>Belum ambil kunci</span></div>
+    <button class="refreshTop" id="refreshTopBtn" type="button">&#8635; Refresh Data</button>
   </div>
 </header>
 
@@ -125,6 +131,7 @@ let cameraOn = false;
 let facingMode = 'user'; // kamera depan: layar tablet menghadap peserta, peserta pasin QR sendiri
 let busy = false;
 let returnTimer = null;
+let pinnedId = null; // karyawan yang baru di-scan/dipilih, selalu di baris paling atas tabel
 
 const leftPanel = document.getElementById('leftPanel');
 const tbody = document.getElementById('tbody');
@@ -172,13 +179,16 @@ function renderTable() {
   const rows = participants
     .filter(p => !q || p.name.toLowerCase().includes(q) || String(p.nik).includes(q) ||
       String(p.area).toLowerCase().includes(q) || String(p.room).includes(q))
+    .slice()
+    .sort((a, b) => (b.id === pinnedId) - (a.id === pinnedId))
     .map(p => {
       const done = /^sudah/i.test(p.status);
       const avail = /^ada$/i.test(String(p.keyAvailability || '').trim());
       const when = done && (p.checkinDate || p.checkinTime)
         ? '<div class="pid">' + esc(p.checkinDate) + ' &middot; ' + esc(p.checkinTime) + '</div>' : '';
-      return '<tr>' +
-        '<td><div class="pname">' + esc(p.name) + '</div><div class="pid">NIK ' + esc(p.nik) + ' &middot; Area ' + esc(p.area) + '</div></td>' +
+      const pinned = p.id === pinnedId;
+      return '<tr' + (pinned ? ' class="pinned" id="pinnedRow"' : '') + '>' +
+        '<td><div class="pname">' + esc(p.name) + (pinned ? '<span class="pinBadge">BARU DI-SCAN</span>' : '') + '</div><div class="pid">NIK ' + esc(p.nik) + ' &middot; Area ' + esc(p.area) + '</div></td>' +
         '<td><b>' + esc(p.room) + '</b></td>' +
         '<td><span class="pill' + (avail ? ' done' : ' no') + '">' + esc(p.keyAvailability) + '</span></td>' +
         '<td><span class="pill' + (done ? ' done' : '') + '">' + esc(p.status) + '</span>' + when + '</td>' +
@@ -293,6 +303,10 @@ async function showParticipant(id) {
     return;
   }
   current = p;
+  pinnedId = p.id;
+  renderTable();
+  const pinnedRow = document.getElementById('pinnedRow');
+  if (pinnedRow) pinnedRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (/^sudah/i.test(p.status)) {
     leftPanel.innerHTML =
       '<div class="center"><div class="icon warn">!</div>' +
@@ -368,6 +382,7 @@ async function giveKey() {
 
 searchInput.addEventListener('input', renderTable);
 document.getElementById('refreshBtn').onclick = loadParticipants;
+document.getElementById('refreshTopBtn').onclick = loadParticipants;
 
 showScanner();
 loadParticipants();
