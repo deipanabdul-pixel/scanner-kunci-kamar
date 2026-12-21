@@ -43,6 +43,14 @@
   .badge { display: inline-block; background: #e8f7ee; color: #137333; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; letter-spacing: .04em; margin-bottom: 14px; }
   .name { font-size: 32px; font-weight: 900; line-height: 1.15; }
   .org { color: #66736b; font-size: 16px; margin-top: 6px; }
+  .identity { margin-top: 14px; border: 1px solid #dde5df; border-radius: 16px; padding: 14px 16px; font-size: 15px; line-height: 1.9; }
+  .identity b { float: right; }
+  .areaBadge { display: inline-block; background: #e8f0fe; color: #174ea6; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 850; }
+  .keyStatus { margin-top: 14px; border-radius: 16px; padding: 16px; text-align: center; font-size: 19px; font-weight: 900; }
+  .keyStatus.ada { background: #e8f7ee; color: #137333; border: 2px solid #1f9d55; }
+  .keyStatus.belum { background: #fdecea; color: #b3261e; border: 2px solid #d64545; }
+  .keyStatus small { display: block; font-size: 13px; font-weight: 700; margin-top: 4px; }
+  .pill.no { background: #fdecea; color: #b3261e; }
   .roombox { margin: 22px 0 6px; border: 3px solid #1f9d55; border-radius: 20px; padding: 20px; text-align: center; }
   .roomlabel { font-size: 13px; font-weight: 800; letter-spacing: .15em; color: #66736b; }
   .room { font-size: 96px; line-height: 1; font-weight: 950; margin: 8px 0 4px; }
@@ -82,8 +90,9 @@
     <p>Tablet panitia &middot; Meja Registrasi 1</p>
   </div>
   <div class="stats">
-    <div class="stat"><b id="statTotal">–</b><span>Total peserta</span></div>
-    <div class="stat"><b id="statDone">–</b><span>Sudah check-in</span></div>
+    <div class="stat"><b id="statTotal">–</b><span>Total karyawan</span></div>
+    <div class="stat"><b id="statAvail">–</b><span>Kunci tersedia</span></div>
+    <div class="stat"><b id="statDone">–</b><span>Sudah ambil kunci</span></div>
     <div class="stat"><b id="statLeft">–</b><span>Belum ambil kunci</span></div>
   </div>
 </header>
@@ -93,11 +102,11 @@
 
   <section class="panel right">
     <h2>Data Peserta</h2>
-    <p class="muted">Dari Google Sheets. Tabel berubah otomatis setiap kunci diserahkan. Pencarian nama untuk peserta yang QR-nya bermasalah.</p>
-    <input class="search" id="search" type="search" placeholder="Cari nama peserta atau nomor kamar…">
+    <p class="muted">Dari Google Sheets. Ketersediaan kunci diupdate admin berkala; tap Muat ulang data untuk status terbaru. Pencarian untuk karyawan yang QR-nya bermasalah.</p>
+    <input class="search" id="search" type="search" placeholder="Cari nama, NIK, kode area, atau nomor kamar…">
     <table>
-      <thead><tr><th>Peserta</th><th>Kamar</th><th>Status / Waktu</th><th></th></tr></thead>
-      <tbody id="tbody"><tr><td colspan="4" class="muted">Memuat data peserta…</td></tr></tbody>
+      <thead><tr><th>Karyawan</th><th>Kamar</th><th>Ketersediaan Kunci</th><th>Status Ambil / Waktu</th><th></th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="5" class="muted">Memuat data karyawan…</td></tr></tbody>
     </table>
     <div class="foot">
       <span class="muted" id="lastSync"></span>
@@ -145,7 +154,9 @@ async function apiCheckin(id) {
 
 function renderStats() {
   const done = participants.filter(p => /^sudah/i.test(p.status)).length;
+  const avail = participants.filter(p => /^ada$/i.test(String(p.keyAvailability || '').trim())).length;
   document.getElementById('statTotal').textContent = participants.length;
+  document.getElementById('statAvail').textContent = avail;
   document.getElementById('statDone').textContent = done;
   document.getElementById('statLeft').textContent = participants.length - done;
 }
@@ -153,19 +164,22 @@ function renderStats() {
 function renderTable() {
   const q = searchInput.value.trim().toLowerCase();
   const rows = participants
-    .filter(p => !q || p.name.toLowerCase().includes(q) || String(p.room).includes(q))
+    .filter(p => !q || p.name.toLowerCase().includes(q) || String(p.nik).includes(q) ||
+      String(p.area).toLowerCase().includes(q) || String(p.room).includes(q))
     .map(p => {
       const done = /^sudah/i.test(p.status);
+      const avail = /^ada$/i.test(String(p.keyAvailability || '').trim());
       const when = done && (p.checkinDate || p.checkinTime)
         ? '<div class="pid">' + esc(p.checkinDate) + ' &middot; ' + esc(p.checkinTime) + '</div>' : '';
       return '<tr>' +
-        '<td><div class="pname">' + esc(p.name) + '</div><div class="pid">' + esc(p.id) + ' &middot; ' + esc(p.org) + '</div></td>' +
+        '<td><div class="pname">' + esc(p.name) + '</div><div class="pid">NIK ' + esc(p.nik) + ' &middot; Area ' + esc(p.area) + '</div></td>' +
         '<td><b>' + esc(p.room) + '</b></td>' +
+        '<td><span class="pill' + (avail ? ' done' : ' no') + '">' + esc(p.keyAvailability) + '</span></td>' +
         '<td><span class="pill' + (done ? ' done' : '') + '">' + esc(p.status) + '</span>' + when + '</td>' +
         '<td><button class="pickBtn" type="button" data-pick="' + esc(p.id) + '">Pilih</button></td>' +
         '</tr>';
     }).join('');
-  tbody.innerHTML = rows || '<tr><td colspan="4" class="muted">Nama tidak ditemukan.</td></tr>';
+  tbody.innerHTML = rows || '<tr><td colspan="5" class="muted">Karyawan tidak ditemukan.</td></tr>';
   tbody.querySelectorAll('[data-pick]').forEach(btn => {
     btn.onclick = () => showParticipant(btn.getAttribute('data-pick'));
   });
@@ -180,7 +194,7 @@ async function loadParticipants() {
     document.getElementById('lastSync').textContent =
       'Terakhir dimuat ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB';
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="4" class="muted">Gagal memuat data. Periksa internet tablet, lalu tap Muat ulang data.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">Gagal memuat data. Periksa internet tablet, lalu tap Muat ulang data.</td></tr>';
   }
 }
 
@@ -267,22 +281,28 @@ function showParticipant(id) {
       '<div class="center"><div class="icon warn">!</div>' +
       '<div class="big">Kunci Sudah Diambil</div>' +
       '<p class="muted" style="margin-top:10px">QR ini sudah pernah dipakai.<br>Jangan serahkan kunci lagi.</p>' +
-      '<div class="receipt">Nama <b>' + esc(p.name) + '</b><br>Kamar <b>' + esc(p.room) + '</b>' +
+      '<div class="receipt">Nama <b>' + esc(p.name) + '</b><br>NIK <b>' + esc(p.nik) + '</b>' +
+      '<br>Kode Area <b>' + esc(p.area) + '</b><br>Kamar <b>' + esc(p.room) + '</b>' +
       '<br>Diambil <b>' + esc(p.checkinDate) + ', ' + esc(p.checkinTime) + '</b></div>' +
       '<div class="progress"><i></i></div><p class="muted">Otomatis kembali ke kamera…</p></div>';
     returnTimer = setTimeout(() => showScanner(), 2400);
     return;
   }
+  const avail = /^ada$/i.test(String(p.keyAvailability || '').trim());
   leftPanel.innerHTML =
     '<span class="badge">QR TERBACA</span>' +
     '<div class="name">' + esc(p.name) + '</div>' +
-    '<div class="org">' + esc(p.org) + '</div>' +
-    '<div class="roombox"><div class="roomlabel">SERAHKAN KUNCI KAMAR</div>' +
-    '<div class="room">' + esc(p.room) + '</div>' +
-    '<div class="muted">Lantai ' + esc(p.floor) + ' &middot; belum ambil kunci</div></div>' +
-    '<button class="btn" id="giveBtn" type="button">Serahkan Kunci ' + esc(p.room) + '</button>' +
+    '<div class="identity">NIK <b>' + esc(p.nik) + '</b><br>' +
+    'Kode Area Marketing <b><span class="areaBadge">' + esc(p.area) + '</span></b></div>' +
+    '<div class="roombox"><div class="roomlabel">NOMOR KAMAR</div>' +
+    '<div class="room">' + esc(p.room) + '</div></div>' +
+    '<div class="keyStatus ' + (avail ? 'ada' : 'belum') + '">Kunci: ' + esc(p.keyAvailability) +
+    '<small>' + (avail ? 'Kunci tersedia, siap diserahkan' : 'Kunci belum tersedia dari hotel') + '</small></div>' +
+    (avail
+      ? '<button class="btn" id="giveBtn" type="button">Serahkan Kunci ' + esc(p.room) + '</button>'
+      : '<button class="btn" type="button" disabled>Kunci Belum Ada — Belum Bisa Diserahkan</button>') +
     '<button class="btn2" id="cancelBtn" type="button">Bukan orang ini &middot; Scan ulang</button>';
-  document.getElementById('giveBtn').onclick = giveKey;
+  if (avail) document.getElementById('giveBtn').onclick = giveKey;
   document.getElementById('cancelBtn').onclick = () => showScanner();
 }
 
@@ -301,11 +321,12 @@ async function giveKey() {
         '<div class="center"><div class="icon">&#10003;</div>' +
         '<div class="big">Check-in Tercatat</div>' +
         '<p class="muted" style="margin-top:8px">Google Sheets sudah terisi otomatis.</p>' +
-        '<div class="receipt">Nama <b>' + esc(p.name) + '</b><br>Kamar <b>' + esc(p.room) + '</b>' +
+        '<div class="receipt">Nama <b>' + esc(p.name) + '</b><br>NIK <b>' + esc(p.nik) + '</b>' +
+        '<br>Kode Area <b>' + esc(p.area) + '</b><br>Kamar <b>' + esc(p.room) + '</b>' +
         '<br>Tanggal <b>' + esc(p.checkinDate) + '</b><br>Jam <b>' + esc(p.checkinTime) + '</b>' +
         '<br>Status <b>Sudah ambil kunci</b></div>' +
         '<div class="progress"><i></i></div><p class="muted">Otomatis kembali ke kamera…</p></div>';
-    } else if (result.error === 'ALREADY_CHECKED_IN') {
+    } else if (result.error === 'ALREADY_CHECKED_IN' || result.error === 'KEY_NOT_AVAILABLE') {
       showParticipant(current.id);
       busy = false;
       return;
