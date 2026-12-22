@@ -207,6 +207,8 @@ function renderTable() {
 }
 
 async function loadParticipants() {
+  const rBtn = document.getElementById('refreshTopBtn');
+  if (rBtn) { rBtn.disabled = true; rBtn.textContent = 'Memuat…'; }
   try {
     participants = await apiList();
     renderTable();
@@ -214,7 +216,9 @@ async function loadParticipants() {
     document.getElementById('lastSync').textContent =
       'Terakhir dimuat ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB';
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="5" class="muted">Gagal memuat data. Periksa internet tablet, lalu tap Muat ulang data.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">Gagal memuat data. Periksa internet tablet, lalu tap Refresh Data.</td></tr>';
+  } finally {
+    if (rBtn) { rBtn.disabled = false; rBtn.innerHTML = '&#8635; Refresh Data'; }
   }
 }
 
@@ -233,8 +237,20 @@ function showScanner(message) {
     '<button class="btn" id="startCamBtn" type="button">' + (cameraOn ? 'Kamera Menyala — Siap Scan' : 'Mulai Kamera') + '</button>' +
     '<button class="btn2" id="switchCamBtn" type="button">Ganti Kamera (' + (facingMode === 'user' ? 'sekarang: Depan' : 'sekarang: Belakang') + ')</button>';
   }
+  if (message) {
+    let msg = document.getElementById('scanMsg');
+    if (!msg) {
+      msg = document.createElement('p');
+      msg.id = 'scanMsg';
+      msg.className = 'muted center';
+      msg.style.marginTop = '10px';
+      scanView.appendChild(msg);
+    }
+    msg.textContent = message;
+  }
   const btn = document.getElementById('startCamBtn');
   btn.disabled = cameraOn;
+  btn.textContent = cameraOn ? 'Kamera Menyala — Siap Scan' : 'Mulai Kamera';
   btn.onclick = startCamera;
   document.getElementById('switchCamBtn').onclick = switchCamera;
   if (cameraOn) attachScanner();
@@ -246,7 +262,7 @@ function loadQrLib() {
   if (!qrLibPromise) {
     qrLibPromise = new Promise((resolve, reject) => {
       const sc = document.createElement('script');
-      sc.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+      sc.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
       sc.onload = resolve;
       sc.onerror = reject;
       document.head.appendChild(sc);
@@ -271,16 +287,8 @@ async function attachScanner() {
   }
   try {
     await scanner.start(
-      { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-      {
-        fps: 20,
-        qrbox: function (viewfinderWidth, viewfinderHeight) {
-          const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.8);
-          return { width: size, height: size };
-        },
-        aspectRatio: 1.333,
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
-      },
+      { facingMode: facingMode },
+      { fps: 15, qrbox: { width: 280, height: 280 } },
       onScanSuccess,
       function () {}
     );
